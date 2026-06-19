@@ -8,19 +8,36 @@ namespace UnityUIMaker.UIFramework.Config
     public sealed class UIRegistry : ScriptableObject
     {
         [SerializeField] private List<UIRegistryEntry> entries = new();
+        private Dictionary<UIElementId, UIView> lookup;
+
+        private void OnEnable()
+        {
+            RebuildLookup();
+        }
 
         public UIView GetPrefab(UIElementId id)
         {
+            if (lookup == null)
+            {
+                RebuildLookup();
+            }
+
+            return lookup.TryGetValue(id, out var prefab) ? prefab : null;
+        }
+
+        private void RebuildLookup()
+        {
+            lookup = new Dictionary<UIElementId, UIView>(entries.Count);
             for (var i = 0; i < entries.Count; i++)
             {
                 var entry = entries[i];
-                if (entry != null && entry.id == id)
+                if (entry == null || entry.prefab == null || entry.id == UIElementId.None)
                 {
-                    return entry.prefab;
+                    continue;
                 }
-            }
 
-            return null;
+                lookup[entry.id] = entry.prefab;
+            }
         }
     }
 }

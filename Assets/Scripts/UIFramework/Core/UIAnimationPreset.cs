@@ -1,4 +1,3 @@
-using System;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using DG.Tweening;
@@ -22,22 +21,53 @@ namespace UnityUIMaker.UIFramework.Core
         {
             rectTransform.DOKill();
             rectTransform.localScale = Vector3.one * 0.85f;
-            rectTransform.DOScale(Vector3.one, duration).SetEase(Ease.OutBack);
-            await UniTask.Delay(TimeSpan.FromSeconds(duration), cancellationToken: cancellationToken);
+            var tween = rectTransform.DOScale(Vector3.one, duration).SetEase(Ease.OutBack);
+            await AwaitTween(tween, cancellationToken);
         }
 
         public static async UniTask PopupOut(RectTransform rectTransform, float duration, CancellationToken cancellationToken = default)
         {
             rectTransform.DOKill();
-            rectTransform.DOScale(Vector3.one * 0.9f, duration).SetEase(Ease.InBack);
-            await UniTask.Delay(TimeSpan.FromSeconds(duration), cancellationToken: cancellationToken);
+            var tween = rectTransform.DOScale(Vector3.one * 0.9f, duration).SetEase(Ease.InBack);
+            await AwaitTween(tween, cancellationToken);
         }
 
         private static async UniTask Fade(CanvasGroup canvasGroup, float targetAlpha, float duration, CancellationToken cancellationToken)
         {
             canvasGroup.DOKill();
-            canvasGroup.DOFade(targetAlpha, duration).SetEase(Ease.OutQuad);
-            await UniTask.Delay(TimeSpan.FromSeconds(duration), cancellationToken: cancellationToken);
+            var tween = canvasGroup.DOFade(targetAlpha, duration).SetEase(Ease.OutQuad);
+            await AwaitTween(tween, cancellationToken);
+        }
+
+        private static async UniTask AwaitTween(Tween tween, CancellationToken cancellationToken)
+        {
+            var completion = new UniTaskCompletionSource();
+            var isCompleted = false;
+
+            tween.OnComplete(() =>
+            {
+                isCompleted = true;
+                completion.TrySetResult();
+            });
+
+            tween.OnKill(() =>
+            {
+                if (!isCompleted)
+                {
+                    completion.TrySetCanceled();
+                }
+            });
+
+            using (cancellationToken.Register(() =>
+                   {
+                       if (tween.IsActive())
+                       {
+                           tween.Kill(false);
+                       }
+                   }))
+            {
+                await completion.Task;
+            }
         }
     }
 }

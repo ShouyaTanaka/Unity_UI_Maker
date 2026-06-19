@@ -1,7 +1,6 @@
 using System;
 using Cysharp.Threading.Tasks;
 using UniRx;
-using UniRx.Triggers;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -32,33 +31,39 @@ namespace UnityUIMaker.UIFramework.Components
             button.OnClickAsObservable()
                 .ThrottleFirst(TimeSpan.FromSeconds(throttleSeconds))
                 .Where(_ => !isRunning)
-                .Subscribe(_ => clicked.OnNext(Unit.Default))
+                .Subscribe(_ => clicked.OnNext(Unit.Default), ex => Debug.LogException(ex, this))
                 .AddTo(this);
         }
 
         public IDisposable BindAsync(Func<UniTask> asyncAction)
         {
-            return OnClicked.Subscribe(async _ =>
-            {
-                try
-                {
-                    isRunning = true;
-                    if (disableWhileRunning)
-                    {
-                        button.interactable = false;
-                    }
+            return OnClicked.Subscribe(_ => RunAsync(asyncAction).Forget(), ex => Debug.LogException(ex, this));
+        }
 
-                    await asyncAction();
-                }
-                finally
+        private async UniTaskVoid RunAsync(Func<UniTask> asyncAction)
+        {
+            try
+            {
+                isRunning = true;
+                if (disableWhileRunning)
                 {
-                    isRunning = false;
-                    if (disableWhileRunning)
-                    {
-                        button.interactable = true;
-                    }
+                    button.interactable = false;
                 }
-            });
+
+                await asyncAction();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogException(ex, this);
+            }
+            finally
+            {
+                isRunning = false;
+                if (disableWhileRunning)
+                {
+                    button.interactable = true;
+                }
+            }
         }
     }
 }
